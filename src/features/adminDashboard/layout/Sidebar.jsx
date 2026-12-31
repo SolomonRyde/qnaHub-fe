@@ -9,6 +9,12 @@ import {
   Bot,
   ClipboardList,
   BookOpenCheckIcon,
+  CreditCard,
+  RefreshCcw,
+  Tag,
+  Repeat,
+  ShoppingCart,
+  Webhook,
 } from "lucide-react";
 import { cn } from "../../../lib/utils";
 
@@ -72,6 +78,37 @@ export default function Sidebar() {
           icon={BookOpenCheckIcon}
           label="User's Exam Attempts"
           to="/dashboard-admin/user-exam-attempts"
+        />
+
+        <SidebarItem
+          icon={ShoppingCart}
+          label="Orders Management"
+          to="/dashboard-admin/orders-management"
+        />
+        <SidebarItem
+          icon={CreditCard}
+          label="Payments Management"
+          to="/dashboard-admin/payments-management"
+        />
+        <SidebarItem
+          icon={RefreshCcw}
+          label="Refunds Management"
+          to="/dashboard-admin/refunds-management"
+        />
+        <SidebarItem
+          icon={Repeat}
+          label="Subscriptions Management"
+          to="/dashboard-admin/subscriptions-management"
+        />
+        <SidebarItem
+          icon={Tag}
+          label="Coupons Management"
+          to="/dashboard-admin/coupons-management"
+        />
+        <SidebarItem
+          icon={Webhook}
+          label="Webhook Events"
+          to="/dashboard-admin/webhook-events"
         />
       </nav>
 

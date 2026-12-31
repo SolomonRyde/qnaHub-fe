@@ -77,6 +77,50 @@ export const getCurrentUser = async () => {
   }
 };
 
+/**
+ * Get current user with subscription and quota data
+ * @returns {Promise<Object>} { user, subscription, quota }
+ */
+export const getCurrentUserWithSubscription = async () => {
+  try {
+    // Fetch user data
+    const userData = await apiClient.get(`${API_PATHS.AUTH}/me`);
+
+    // Attempt to fetch subscription data
+    let subscription = null;
+    let quota = null;
+
+    try {
+      console.log('🔍 Fetching subscription from:', `${API_PATHS.PAYMENT}/subscription`);
+      const subscriptionData = await apiClient.get(`${API_PATHS.PAYMENT}/subscription`);
+      console.log('✅ Subscription response:', subscriptionData);
+      subscription = subscriptionData.subscription || null;
+      quota = subscriptionData.quota || null;
+    } catch (subscriptionError) {
+      // Gracefully handle subscription fetch failure
+      console.error('❌ Failed to fetch subscription data:', subscriptionError);
+      console.error('Subscription error details:', {
+        message: subscriptionError.message,
+        stack: subscriptionError.stack
+      });
+    }
+
+    return {
+      user: userData.user,
+      subscription,
+      quota,
+    };
+  } catch (error) {
+    if (
+      error.message.includes("401") ||
+      error.message.includes("Unauthorized")
+    ) {
+      return null;
+    }
+    throw new Error("Something went wrong");
+  }
+};
+
 /* ========================================
    SELF-SERVICE ACCOUNT MANAGEMENT
    ======================================== */

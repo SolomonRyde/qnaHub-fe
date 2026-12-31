@@ -37,6 +37,7 @@ export function EditExamModal({
   const [noOfQuestions, setNoOfQuestions] = useState("");
   const [difficulty, setDifficulty] = useState("");
   const [status, setStatus] = useState("");
+  const [minTierLevel, setMinTierLevel] = useState("0");
 
   // ✅ NEW: topics_covered state
   const [topicsCovered, setTopicsCovered] = useState("");
@@ -74,6 +75,7 @@ export function EditExamModal({
       setNoOfQuestions(exam.no_of_questions?.toString() ?? "");
       setDifficulty(exam.difficulty ?? "");
       setStatus(exam.status ?? "");
+      setMinTierLevel((exam.min_tier_level ?? 0).toString());
 
       // ✅ NEW: Initialize topics_covered (convert array to comma-separated string)
       if (Array.isArray(exam.topics_covered)) {
@@ -144,6 +146,23 @@ export function EditExamModal({
 
       // ✅ NEW: Add topics_covered as JSON array string
       formData.set("topics_covered", formatTopicsForBackend(topicsCovered));
+
+      // ✅ Validate min_tier_level against allowed tier values (0, 1, 2)
+      const parsedTier = Number(minTierLevel);
+      if (
+        minTierLevel === "" ||
+        !Number.isInteger(parsedTier) ||
+        ![0, 1, 2].includes(parsedTier)
+      ) {
+        setFormErrors({
+          min_tier_level:
+            "Minimum tier level must be 0 (Free), 1 (Smart Prep), or 2 (Ultimate)",
+        });
+        toast.error("Please select a valid minimum tier level");
+        setIsSubmitting(false);
+        return;
+      }
+      formData.set("min_tier_level", String(parsedTier));
 
       // ✅ Handle file upload: keep existing if no new file selected
       const fileInput = form.querySelector('input[name="cover_image"]');
@@ -558,7 +577,43 @@ export function EditExamModal({
               </div>
             </div>
 
-            {/* Row 7: Featured Checkbox & Cover Image */}
+            {/* Row 7: Minimum Tier Level */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label
+                  htmlFor="min_tier_level_edit"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Minimum Tier Level *
+                </label>
+                <select
+                  id="min_tier_level_edit"
+                  name="min_tier_level"
+                  required
+                  value={minTierLevel}
+                  onChange={(e) => setMinTierLevel(e.target.value)}
+                  className={cn(
+                    "w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary",
+                    formErrors.min_tier_level && "border-destructive",
+                  )}
+                >
+                  <option value="0">Free (0) - Available to all users</option>
+                  <option value="1">Smart Prep (1) - Requires Smart Prep</option>
+                  <option value="2">Ultimate (2) - Requires Ultimate</option>
+                </select>
+                {formErrors.min_tier_level && (
+                  <p className="text-xs text-destructive">
+                    {formErrors.min_tier_level}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Users with lower tier subscriptions will not be able to start
+                  this exam.
+                </p>
+              </div>
+            </div>
+
+            {/* Row 8: Featured Checkbox & Cover Image */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-sm font-medium text-foreground">

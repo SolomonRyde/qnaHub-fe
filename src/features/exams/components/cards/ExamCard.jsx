@@ -13,6 +13,7 @@ import {
 import { Link } from "react-router-dom";
 import { cn } from "../../../../lib/utils";
 import FeaturedBadge from "../badges/FeaturedBadge";
+import TierBadge from "../badges/TierBadge";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 
 const DIFFICULTY_GLOW = {
@@ -33,6 +34,7 @@ const ExamCard = ({ exam }) => {
     total_marks,
     cover_image_path,
     is_featured,
+    min_tier_level = 0,
     industry_name,
     category_name,
     sub_category_name,
@@ -82,6 +84,11 @@ const ExamCard = ({ exam }) => {
             <FeaturedBadge />
           </div>
         )}
+
+        {/* Required subscription plan badge */}
+        <div className="absolute top-2.5 right-2.5">
+          <TierBadge tierLevel={min_tier_level} variant="glass" />
+        </div>
 
         {/* Difficulty on image */}
         <div className="absolute bottom-2.5 left-2.5">

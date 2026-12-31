@@ -35,6 +35,10 @@ export async function getSubcategories(categoryId) {
    EXAM ATTEMPT APIS (Authenticated Users)
    ======================================== */
 
+export async function checkExamEligibility(examId) {
+  return apiClient.get(`${API_PATHS.EXAM}/${examId}/eligibility`);
+}
+
 export async function startExam(examId) {
   return apiClient.post(`${API_PATHS.EXAM}/${examId}/start`);
 }
@@ -127,6 +131,7 @@ export function parseExamData(exam) {
     cover_image_path: exam.cover_image_path,
     is_featured: Boolean(exam.is_featured),
     status: exam.status,
+    min_tier_level: exam.min_tier_level ?? 0,
     // ✅ Include topics_covered in parsed data
     topics_covered: exam.topics_covered || [],
     industry: { id: exam.industry_id, name: exam.industry_name },

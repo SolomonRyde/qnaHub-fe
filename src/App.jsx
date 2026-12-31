@@ -16,6 +16,7 @@ import { ForgotPasswordPage } from "./features/authentication/pages/ForgotPasswo
 import { ResetPasswordPage } from "./features/authentication/pages/ResetPasswordPage";
 import { DashboardPage } from "./features/userDashboard/pages/DashboardPage";
 import ProfileSettingsPage from "./features/userDashboard/pages/ProfileSettingsPage";
+import { InvoicesPage } from "./features/userDashboard/pages/InvoicesPage";
 
 // Features
 import { ProtectedRoute } from "./features/authentication/components/ProtectedRoute";
@@ -29,12 +30,19 @@ import IndustryCategorySubCategory from "./features/adminDashboard/pages/Industr
 import ManageQuestionsPage from "./features/adminDashboard/pages/ManageQuestionsPage";
 import AIQuestionGeneratorPage from "./features/adminDashboard/pages/LLMQuestionGenerator";
 import UserExamAttempsPage from "./features/adminDashboard/pages/UserExamAttemptsPage";
+import { RefundsManagementPage } from "./features/adminDashboard/pages/RefundsManagementPage";
+import { PaymentsManagementPage } from "./features/adminDashboard/pages/PaymentsManagementPage";
+import CouponsManagementPage from "./features/adminDashboard/pages/CouponsManagementPage";
+import SubscriptionsManagementPage from "./features/adminDashboard/pages/SubscriptionsManagementPage";
+import OrdersManagementPage from "./features/adminDashboard/pages/OrdersManagementPage";
+import WebhookEventsPage from "./features/adminDashboard/pages/WebhookEventsPage";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 
 import { AnalyticsPage } from "./features/adminDashboard/exams/components/UI/AnalyticsPage";
 
 import ExamQuizPage from "./features/exams/pages/ExamQuizPage";
 import ExamResultPage from "./features/exams/pages/ExamResultPage";
+import { CheckoutPage } from "./features/payment/pages/CheckoutPage";
 
 // Legal Pages
 import AboutUsPage from "./features/legal/pages/AboutUsPage";
@@ -132,6 +140,16 @@ function App() {
                 <Route path="/help-center" element={<HelpCenterPage />} />
                 <Route path="/pricing" element={<PricingPage />} />
 
+                {/* Payment Routes */}
+                <Route
+                  path="/checkout"
+                  element={
+                    <ProtectedRoute allowedRoles={["user", "admin"]}>
+                      <CheckoutPage />
+                    </ProtectedRoute>
+                  }
+                />
+
                 {/* Dashboard (User + Admin) */}
                 <Route
                   path="/dashboard"
@@ -147,6 +165,16 @@ function App() {
                   element={
                     <ProtectedRoute allowedRoles={["user", "admin"]}>
                       <ProfileSettingsPage />
+                    </ProtectedRoute>
+                  }
+                />
+
+                {/* Phase 5: Invoices Page */}
+                <Route
+                  path="/invoices"
+                  element={
+                    <ProtectedRoute allowedRoles={["user", "admin"]}>
+                      <InvoicesPage />
                     </ProtectedRoute>
                   }
                 />
@@ -189,6 +217,30 @@ function App() {
                   <Route
                     path="user-exam-attempts"
                     element={<UserExamAttempsPage />}
+                  />
+                  <Route
+                    path="payments-management"
+                    element={<PaymentsManagementPage />}
+                  />
+                  <Route
+                    path="refunds-management"
+                    element={<RefundsManagementPage />}
+                  />
+                  <Route
+                    path="orders-management"
+                    element={<OrdersManagementPage />}
+                  />
+                  <Route
+                    path="subscriptions-management"
+                    element={<SubscriptionsManagementPage />}
+                  />
+                  <Route
+                    path="coupons-management"
+                    element={<CouponsManagementPage />}
+                  />
+                  <Route
+                    path="webhook-events"
+                    element={<WebhookEventsPage />}
                   />
                 </Route>
 

@@ -128,7 +128,11 @@ export function AttemptDetailModal({ attemptId, open, onOpenChange }) {
                         <p className="text-sm font-medium text-foreground">
                           {idx + 1}. {qa.question}
                         </p>
-                        {qa.is_correct ? (
+                        {!qa.selected_answer ? (
+                          <Badge variant="outline" className="shrink-0">
+                            Skipped
+                          </Badge>
+                        ) : qa.is_correct ? (
                           <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
                         ) : (
                           <XCircle className="w-5 h-5 text-rose-500 shrink-0" />

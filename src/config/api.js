@@ -42,6 +42,7 @@ export const API_PATHS = {
   STAGING_QUESTIONS: "/api/v1/staging-questions",
   QUESTION_IMPORTS: "/api/v1/question-imports",
   CONTACT: "/api/v1/contact",
+  PAYMENT: "/api/v1/payments",
 };
 
 // Helper to build full API URLs

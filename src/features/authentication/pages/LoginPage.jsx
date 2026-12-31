@@ -59,7 +59,7 @@ export function LoginPage() {
 
     // ❌ CAPTCHA check
     if (!reCaptcha.current?.getValue()) {
-      toast.error("Please complete captcha");
+      toast.error("Please complete the CAPTCHA");
       return;
     }
 
@@ -76,34 +76,24 @@ export function LoginPage() {
 
       <AuthCard
         title="Welcome back"
-        description="Sign in to your account to continue"
+        description="Log in to your account to continue"
         footer={
-          <>
-            <p className="text-sm text-muted-foreground">
-              Don't have an account?{" "}
-              <Link
-                to="/signup"
-                className="text-primary hover:underline font-medium"
-              >
-                Sign up
-              </Link>
-            </p>
-
-            <div className="flex justify-end">
-              <Link
-                to="/forgot-password"
-                className="text-sm text-primary hover:underline"
-              >
-                Forgot Password?
-              </Link>
-            </div>
-          </>
+          <p className="text-sm text-muted-foreground">
+            Don't have an account?{" "}
+            <Link
+              to="/signup"
+              className="text-primary hover:underline font-medium"
+            >
+              Sign up
+            </Link>
+          </p>
         }
         className="mt-16"
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Email */}
           <FormInput
+            id="login-email"
             label="Email"
             type="email"
             placeHolder="Enter your email"
@@ -121,24 +111,35 @@ export function LoginPage() {
           />
 
           {/* Password */}
-          <FormInput
-            label="Password"
-            type={showPassword ? "text" : "password"}
-            placeHolder="Enter the password"
-            icon={Lock}
-            rightIcon={showPassword ? EyeOff : Eye}
-            onRightIconClick={() => setShowPassword(!showPassword)}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            onBlur={() => {
-              setTouched((prev) => ({ ...prev, password: true }));
-              setErrors((prev) => ({
-                ...prev,
-                password: validatePassword(password),
-              }));
-            }}
-            error={showError("password") ? errors.password : ""}
-          />
+          <div className="space-y-2">
+            <FormInput
+              id="login-password"
+              label="Password"
+              type={showPassword ? "text" : "password"}
+              placeHolder="Enter your password"
+              icon={Lock}
+              rightIcon={showPassword ? EyeOff : Eye}
+              onRightIconClick={() => setShowPassword(!showPassword)}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onBlur={() => {
+                setTouched((prev) => ({ ...prev, password: true }));
+                setErrors((prev) => ({
+                  ...prev,
+                  password: validatePassword(password),
+                }));
+              }}
+              error={showError("password") ? errors.password : ""}
+            />
+            <div className="flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="text-sm text-primary hover:underline"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+          </div>
 
           {/* CAPTCHA */}
           <ReCAPTCHA
@@ -151,7 +152,7 @@ export function LoginPage() {
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                Signing in...
+                Logging in...
               </>
             ) : (
               "Log In"

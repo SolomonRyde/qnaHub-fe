@@ -11,9 +11,9 @@ export const useVerifyOtp = () => {
   const { mutate: verifyOtp, isPending: isLoading } = useMutation({
     mutationFn: verifyOtpApi,
 
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (data.success) {
-        login({
+        await login({
           user: data.user,
         });
 

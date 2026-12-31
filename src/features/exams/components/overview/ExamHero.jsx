@@ -2,6 +2,7 @@ import { Award, ChevronRight, Clock, Hash } from "lucide-react";
 import React, { memo } from "react";
 import { DifficultyPill } from "./DifficlutyPill";
 import { GlassChip } from "./Glasschip";
+import TierBadge from "../badges/TierBadge";
 import { cn } from "../../../../lib/utils";
 
 export const ExamHero = memo(
@@ -107,6 +108,11 @@ export const ExamHero = memo(
               {/* Stat chips */}
               <div className="flex items-center gap-2.5 flex-wrap">
                 <DifficultyPill level={exam.difficulty} />
+                <TierBadge
+                  tierLevel={exam.min_tier_level ?? 0}
+                  variant="glass"
+                  className="py-1 px-3 text-xs"
+                />
                 <GlassChip
                   icon={Clock}
                   label="Duration"

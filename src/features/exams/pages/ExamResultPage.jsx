@@ -270,14 +270,13 @@ const ExamResultPage = () => {
     });
   };
 
-  const filteredReview =
-    result?.answerReview.filter((item) => {
-      if (reviewFilter === "correct") return item.is_correct;
-      if (reviewFilter === "incorrect")
-        return !item.is_correct && item.selected_answer;
-      if (reviewFilter === "skipped") return !item.selected_answer;
-      return true;
-    }) || [];
+  const filteredReview = (result?.answerReview || []).filter((item) => {
+    if (reviewFilter === "correct") return item.is_correct;
+    if (reviewFilter === "incorrect")
+      return !item.is_correct && item.selected_answer;
+    if (reviewFilter === "skipped") return !item.selected_answer;
+    return true;
+  });
 
   const expandAll = () =>
     setOpenItems(new Set(filteredReview.map((_, i) => i)));
@@ -329,7 +328,10 @@ const ExamResultPage = () => {
     endTime,
     examTitle: nameFromState,
     answerReview = [],
+    canViewAnswerReview = false,
   } = result;
+
+  const skippedInReview = answerReview.filter((i) => !i.selected_answer).length;
 
   const pct = parseFloat(percentage) || 0;
   const examName = nameFromState || slug;
@@ -516,65 +518,92 @@ const ExamResultPage = () => {
           )}
         </div>
 
-        {answerReview.length > 0 && (
-          <div className="bg-white border border-gray-300 rounded-lg mb-6">
-            <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-4">
-              <h3 className="text-base font-semibold text-gray-900">
-                Answer Review{" "}
-                <span className="text-gray-600 font-normal">
-                  ({filteredReview.length} question
-                  {filteredReview.length !== 1 ? "s" : ""})
-                </span>
-              </h3>
-              <div className="flex flex-wrap gap-2 items-center">
-                {[
-                  { key: "all", label: `All (${answerReview.length})` },
-                  { key: "correct", label: `Correct (${correct})` },
-                  { key: "incorrect", label: `Incorrect (${wrong})` },
-                  { key: "skipped", label: `Skipped (${unanswered})` },
-                ].map(({ key, label }) => (
+        {canViewAnswerReview ? (
+          answerReview.length > 0 && (
+            <div className="bg-white border border-gray-300 rounded-lg mb-6">
+              <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-4">
+                <h3 className="text-base font-semibold text-gray-900">
+                  Answer Review{" "}
+                  <span className="text-gray-600 font-normal">
+                    ({filteredReview.length} question
+                    {filteredReview.length !== 1 ? "s" : ""})
+                  </span>
+                </h3>
+                <div className="flex flex-wrap gap-2 items-center">
+                  {[
+                    { key: "all", label: `All (${answerReview.length})` },
+                    { key: "correct", label: `Correct (${correct})` },
+                    { key: "incorrect", label: `Incorrect (${wrong})` },
+                    { key: "skipped", label: `Skipped (${skippedInReview})` },
+                  ].map(({ key, label }) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        setReviewFilter(key);
+                        setOpenItems(new Set());
+                      }}
+                      className={`px-3 py-1.5 text-sm font-semibold rounded border transition-colors ${reviewFilter === key ? "bg-blue-900 text-white border-blue-900" : "bg-white text-gray-700 border-gray-300 hover:border-blue-900 hover:text-blue-900"}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <span className="text-gray-300 mx-1">|</span>
                   <button
-                    key={key}
-                    onClick={() => {
-                      setReviewFilter(key);
-                      setOpenItems(new Set());
-                    }}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded border transition-colors ${reviewFilter === key ? "bg-blue-900 text-white border-blue-900" : "bg-white text-gray-700 border-gray-300 hover:border-blue-900 hover:text-blue-900"}`}
+                    onClick={expandAll}
+                    className="px-3 py-1.5 text-sm font-semibold text-blue-900 hover:underline"
                   >
-                    {label}
+                    Expand all
                   </button>
-                ))}
-                <span className="text-gray-300 mx-1">|</span>
-                <button
-                  onClick={expandAll}
-                  className="px-3 py-1.5 text-sm font-semibold text-blue-900 hover:underline"
-                >
-                  Expand all
-                </button>
-                <button
-                  onClick={collapseAll}
-                  className="px-3 py-1.5 text-sm font-semibold text-blue-900 hover:underline"
-                >
-                  Collapse all
-                </button>
+                  <button
+                    onClick={collapseAll}
+                    className="px-3 py-1.5 text-sm font-semibold text-blue-900 hover:underline"
+                  >
+                    Collapse all
+                  </button>
+                </div>
+              </div>
+              <div className="p-6">
+                {filteredReview.length === 0 ? (
+                  <p className="text-center text-gray-600 py-8">
+                    No questions in this category.
+                  </p>
+                ) : (
+                  filteredReview.map((item, idx) => (
+                    <AnswerReviewItem
+                      key={item.question_id || idx}
+                      item={item}
+                      index={answerReview.indexOf(item)}
+                      isOpen={openItems.has(idx)}
+                      onToggle={() => toggleItem(idx)}
+                    />
+                  ))
+                )}
               </div>
             </div>
-            <div className="p-6">
-              {filteredReview.length === 0 ? (
-                <p className="text-center text-gray-600 py-8">
-                  No questions in this category.
-                </p>
-              ) : (
-                filteredReview.map((item, idx) => (
-                  <AnswerReviewItem
-                    key={item.question_id || idx}
-                    item={item}
-                    index={answerReview.indexOf(item)}
-                    isOpen={openItems.has(idx)}
-                    onToggle={() => toggleItem(idx)}
-                  />
-                ))
-              )}
+          )
+        ) : (
+          <div className="bg-white border-2 border-blue-200 rounded-lg mb-6">
+            <div className="p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-4">
+                <span className="text-3xl flex-shrink-0">🔒</span>
+                <div>
+                  <h3 className="text-base font-semibold text-gray-900 mb-1">
+                    Detailed Answer Review & Explanations
+                  </h3>
+                  <p className="text-sm text-gray-600 leading-relaxed">
+                    Upgrade to <strong>Smart Prep</strong> or{" "}
+                    <strong>Ultimate Success</strong> to review questions,
+                    correct answers, and explanations for both attended and
+                    skipped questions.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => navigate("/pricing")}
+                className="flex-shrink-0 px-5 py-2.5 text-sm font-semibold text-white bg-blue-900 rounded hover:bg-blue-800 transition-colors"
+              >
+                Upgrade Plan
+              </button>
             </div>
           </div>
         )}
@@ -642,7 +671,7 @@ const ExamResultPage = () => {
             {passed ? (
               <>
                 <button className="px-5 py-3 text-sm font-semibold text-white bg-blue-900 rounded hover:bg-blue-800 text-left">
-                  📄 Download certificate (comming soon...)
+                  📄 Download certificate (coming soon...)
                 </button>
                 <button
                   onClick={() => navigate("/exams")}

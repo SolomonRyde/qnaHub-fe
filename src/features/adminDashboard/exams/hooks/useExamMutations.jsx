@@ -45,6 +45,7 @@ export function useExamMutations() {
             category_name: null,
             // ✅ Add topics_covered for optimistic update
             topics_covered: [],
+            min_tier_level: Number(formData.get?.("min_tier_level") ?? 0),
           },
           ...(old?.data || []),
         ],
@@ -157,6 +158,10 @@ export function useExamMutations() {
                     exam.points_per_question,
                   difficulty: formData.get("difficulty") || exam.difficulty,
                   status: formData.get("status") || exam.status,
+                  min_tier_level:
+                    formData.get("min_tier_level") !== null
+                      ? Number(formData.get("min_tier_level"))
+                      : exam.min_tier_level,
                   is_featured: formData.get("is_featured") === "1" ? 1 : 0,
                   industry_id: formData.get("industry_id") || exam.industry_id,
                   category_id: formData.get("category_id") || exam.category_id,
