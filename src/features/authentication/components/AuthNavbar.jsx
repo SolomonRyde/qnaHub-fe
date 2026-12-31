@@ -6,7 +6,7 @@ export function AuthNavbar({ className, ...props }) {
   return (
     <header
       className={cn(
-        "fixed top-0 left-0 right-0 z-50 py-4 px-4 sm:px-6 lg:px-8 bg-white border border-gray-50 shadow-gray-50",
+        "fixed top-0 left-0 right-0 z-50 py-4 px-4 sm:px-6 lg:px-8 bg-background border-b border-border",
         className,
       )}
       {...props}

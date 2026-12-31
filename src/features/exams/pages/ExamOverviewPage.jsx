@@ -60,6 +60,7 @@ import { ExamError } from "../components/states/ExamError";
 import { TopicsSection } from "../components/overview/TopicsSection";
 import ReferralModal from "../components/ReferralModal";
 import { Footer } from "../../landingPage/components/Footer";
+import { getTierInfo } from "../components/badges/TierBadge";
 
 // ─── Design tokens / constants ────────────────────────────────────────────────
 
@@ -68,8 +69,14 @@ const DEFAULT_IMAGE = "/exams/fallback-exam.jpg";
 const ExamOverviewPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const { isAuthenticated, loading: authLoading, user } = useAuth();
+  const {
+    isAuthenticated,
+    loading: authLoading,
+    user,
+    subscription,
+  } = useAuth();
   const [isStarting, setIsStarting] = useState(false);
+  const [isCheckingEligibility, setIsCheckingEligibility] = useState(false);
   const [showFullscreenNotice, setShowFullscreenNotice] = useState(false);
   const [showReferralModal, setShowReferralModal] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -78,6 +85,13 @@ const ExamOverviewPage = () => {
 
   const { data: examData, isLoading, error, refetch } = useExamBySlug(slug);
   const exam = examData?.data;
+
+  const requiredTierLevel = exam?.min_tier_level ?? 0;
+  const requiredTierName = getTierInfo(requiredTierLevel).name;
+  const needsUpgrade =
+    isAuthenticated &&
+    subscription != null &&
+    (subscription.tier_level ?? 0) < requiredTierLevel;
 
   useEffect(() => {
     if (exam?.cover_image_path) {
@@ -119,16 +133,13 @@ const ExamOverviewPage = () => {
 
   // ✅ FIXED: Properly handle topics_covered - works with array OR string
 
-  // Step 1 — triggered by the "Start Exam" buttons. Just gates on auth and,
-  // if the user is signed in, opens the fullscreen-notice modal. No network
-  // call happens here yet.
-  const handleStartExam = useCallback(() => {
+  // Step 1 — triggered by the "Start Exam" / "Upgrade to <Plan>" button.
+  // Checks auth, upgrade state, referral, and server-side eligibility BEFORE
+  // opening the fullscreen-notice modal so ineligible users never enter fullscreen.
+  const handleStartExam = useCallback(async ({ skipReferralCheck = false } = {}) => {
     if (!exam?.id) return;
 
     // ── Auth gate ────────────────────────────────────────────────────────
-    // Don't let an unauthenticated user get anywhere near the "start exam"
-    // flow — send them to login first, and bring them right back here once
-    // they're signed in.
     if (authLoading) {
       toast.error("Checking your session, please try again in a moment.");
       return;
@@ -141,16 +152,89 @@ const ExamOverviewPage = () => {
       return;
     }
 
+    // ── Known tier mismatch ──────────────────────────────────────────────
+    if (needsUpgrade) {
+      navigate("/pricing");
+      return;
+    }
+
     // ── Referral gate ────────────────────────────────────────────────────
-    // An exam can only be started once the user has saved their referral
-    // source + name. The backend enforces this too (428 REFERRAL_REQUIRED).
-    if (!user?.referral_source || !user?.referral_name) {
+    if (!skipReferralCheck && (!user?.referral_source || !user?.referral_name)) {
       setShowReferralModal(true);
       return;
     }
 
-    setShowFullscreenNotice(true);
-  }, [exam, navigate, slug, authLoading, isAuthenticated, user]);
+    // ── Read-only server eligibility check BEFORE fullscreen modal ───────
+    setIsCheckingEligibility(true);
+    try {
+      const res = await fetch(
+        buildApiUrl(`${API_PATHS.EXAM}/${exam.id}/eligibility`),
+        {
+          method: "GET",
+          credentials: "include",
+        },
+      );
+
+      const data = await res.json();
+
+      if (res.status === 401) {
+        toast.error("Your session has expired. Please log in again.");
+        navigate("/login", { state: { from: `/exam/${slug}` } });
+        return;
+      }
+
+      if (res.status === 428 || data.code === "REFERRAL_REQUIRED") {
+        setShowReferralModal(true);
+        return;
+      }
+
+      if (res.status === 403 && data.code === "NO_SUBSCRIPTION") {
+        toast.error(
+          data.message ||
+            "No active subscription found. Please subscribe to take exams.",
+          { duration: 5000 },
+        );
+        navigate("/pricing");
+        return;
+      }
+
+      if (res.status === 403 && data.code === "TIER_REQUIRED") {
+        const tierName =
+          data.required_tier_name || getTierInfo(data.required_tier).name;
+        toast.error(
+          `This exam requires ${tierName} subscription. Upgrade to access this exam.`,
+          { duration: 5000 },
+        );
+        navigate("/pricing");
+        return;
+      }
+
+      if (res.status === 403 && data.code === "QUOTA_EXCEEDED") {
+        toast.error(
+          data.message ||
+            "Monthly attempt limit reached. Upgrade your plan for more attempts.",
+          { duration: 5000 },
+        );
+        navigate("/pricing");
+        return;
+      }
+
+      if (!res.ok || !data.eligible) {
+        throw new Error(
+          data.message || "Unable to verify exam eligibility. Please try again.",
+        );
+      }
+
+      setShowFullscreenNotice(true);
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        err.message || "Unable to verify exam eligibility. Please try again.",
+      );
+    } finally {
+      setIsCheckingEligibility(false);
+    }
+  }, [exam, navigate, slug, authLoading, isAuthenticated, user, needsUpgrade]);
 
   // Step 2 — triggered by the "Continue & Start" button inside the
   // fullscreen-notice modal. This is still a direct, trusted click, so the
@@ -158,7 +242,52 @@ const ExamOverviewPage = () => {
   const confirmAndStartExam = useCallback(async () => {
     if (!exam?.id) return;
 
+    const exitFullscreenIfActive = () => {
+      try {
+        const fsEl =
+          document.fullscreenElement ||
+          document.webkitFullscreenElement ||
+          document.msFullscreenElement;
+        if (!fsEl) return;
+        const exitFs =
+          document.exitFullscreen ||
+          document.webkitExitFullscreen ||
+          document.msExitFullscreen;
+        if (exitFs) {
+          Promise.resolve(exitFs.call(document)).catch(() => {});
+        }
+      } catch {
+        // Ignore exit fullscreen errors
+      }
+    };
+
     setIsStarting(true);
+
+    // ── Mandatory fullscreen gate BEFORE /start (F-29c) ──────────────────
+    // Request fullscreen directly inside the trusted click handler before
+    // calling POST /exams/:id/start so denying fullscreen or blocking the
+    // prompt never burns a monthly attempt.
+    try {
+      const el = document.documentElement;
+      const requestFs =
+        el.requestFullscreen ||
+        el.webkitRequestFullscreen ||
+        el.msRequestFullscreen;
+
+      if (!requestFs) {
+        throw new Error("Fullscreen is not supported in this browser.");
+      }
+
+      await requestFs.call(el);
+    } catch (fsErr) {
+      console.error(fsErr);
+      toast.error(
+        "Fullscreen mode is mandatory to start this exam. Please allow fullscreen and try again.",
+      );
+      setIsStarting(false);
+      return;
+    }
+
     try {
       const res = await fetch(
         buildApiUrl(`${API_PATHS.EXAM}/${exam.id}/start`),
@@ -174,6 +303,7 @@ const ExamOverviewPage = () => {
       // Cookie could have expired between page load and this click — bounce
       // to login instead of showing a generic error.
       if (res.status === 401) {
+        exitFullscreenIfActive();
         setShowFullscreenNotice(false);
         toast.error("Your session has expired. Please log in again.");
         navigate("/login", { state: { from: `/exam/${slug}` } });
@@ -183,8 +313,35 @@ const ExamOverviewPage = () => {
       // Referral stale/not saved on the account (backend re-checks) — collect
       // it now, then resume the start flow via the onSaved callback.
       if (res.status === 428) {
+        exitFullscreenIfActive();
         setShowFullscreenNotice(false);
         setShowReferralModal(true);
+        return;
+      }
+
+      // Phase 4: Quota exceeded - monthly limit reached
+      if (res.status === 403 && data.code === "QUOTA_EXCEEDED") {
+        exitFullscreenIfActive();
+        setShowFullscreenNotice(false);
+        toast.error(
+          data.message || "Monthly attempt limit reached. Upgrade your plan for more attempts.",
+          { duration: 5000 }
+        );
+        // Redirect to pricing page after showing error
+        setTimeout(() => navigate("/pricing"), 2000);
+        return;
+      }
+
+      // Phase 4: Tier required - exam requires higher subscription tier
+      if (res.status === 403 && data.code === "TIER_REQUIRED") {
+        exitFullscreenIfActive();
+        setShowFullscreenNotice(false);
+        const tierName = getTierInfo(data.required_tier).name;
+        toast.error(
+          `This exam requires ${tierName} subscription. Upgrade to access this exam.`,
+          { duration: 5000 }
+        );
+        setTimeout(() => navigate("/pricing"), 2000);
         return;
       }
 
@@ -192,31 +349,6 @@ const ExamOverviewPage = () => {
         throw new Error(
           data.message || "Failed to start exam. Please try again.",
         );
-      }
-
-      // ── Mandatory fullscreen gate ────────────────────────────────────────
-      // The exam attempt already exists on the backend at this point, so we
-      // don't re-create it if fullscreen is denied — we simply refuse to
-      // navigate into the quiz page until the user grants it.
-      try {
-        const el = document.documentElement;
-        const requestFs =
-          el.requestFullscreen ||
-          el.webkitRequestFullscreen ||
-          el.msRequestFullscreen;
-
-        if (!requestFs) {
-          throw new Error("Fullscreen is not supported in this browser.");
-        }
-
-        await requestFs.call(el);
-      } catch (fsErr) {
-        console.error(fsErr);
-        toast.error(
-          "Fullscreen mode is mandatory to start this exam. Please allow fullscreen and try again.",
-        );
-        setIsStarting(false);
-        return;
       }
 
       setShowFullscreenNotice(false);
@@ -228,6 +360,7 @@ const ExamOverviewPage = () => {
         },
       });
     } catch (err) {
+      exitFullscreenIfActive();
       console.error(err);
       toast.error(err.message || "Failed to start exam. Please try again.");
     } finally {
@@ -347,7 +480,8 @@ const ExamOverviewPage = () => {
           <div className="lg:col-span-1">
             <ExamSidebar
               exam={exam}
-              isStarting={isStarting}
+              isStarting={isStarting || isCheckingEligibility}
+              needsUpgrade={needsUpgrade}
               onStart={handleStartExam}
             />
           </div>
@@ -362,8 +496,10 @@ const ExamOverviewPage = () => {
       >
         <button
           onClick={handleStartExam}
-          disabled={isStarting}
-          aria-label="Start exam"
+          disabled={isStarting || isCheckingEligibility}
+          aria-label={
+            needsUpgrade ? `Upgrade to ${requiredTierName}` : "Start exam"
+          }
           className={cn(
             "w-full h-14 rounded-2xl font-bold text-base",
             "bg-primary text-primary-foreground",
@@ -374,15 +510,17 @@ const ExamOverviewPage = () => {
           )}
         >
           <span className="flex items-center justify-center gap-2">
-            {isStarting ? (
+            {isStarting || isCheckingEligibility ? (
               <>
                 <span className="h-5 w-5 rounded-full border-2 border-primary-foreground/25 border-t-primary-foreground animate-spin" />
-                Preparing…
+                Checking…
               </>
+            ) : needsUpgrade ? (
+              <>Upgrade to {requiredTierName}</>
             ) : (
               <>
                 <Play className="h-5 w-5 fill-current" />
-                Start Exam Now
+                Start Exam
               </>
             )}
           </span>
@@ -394,14 +532,14 @@ const ExamOverviewPage = () => {
       </div>
 
       {/* ── Referral modal ── shown before starting when the user hasn't
-          saved their referral details yet. On save it resumes the start flow
-          by reopening the fullscreen-notice modal. */}
+          saved their referral details yet. On save it re-runs eligibility check
+          before opening the fullscreen-notice modal. */}
       <ReferralModal
         open={showReferralModal}
         onClose={() => setShowReferralModal(false)}
         onSaved={() => {
           setShowReferralModal(false);
-          setShowFullscreenNotice(true);
+          handleStartExam({ skipReferralCheck: true });
         }}
       />
 

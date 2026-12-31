@@ -1,15 +1,18 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { useTheme } from "../../../../context/ThemeContext";
+import { useAuth } from "../../../../context/AuthContext";
 import Sidebar from "../filters/Sidebar";
 import SearchBar from "../filters/SearchBar";
 import ExamGrid from "../grid/ExamGrid";
 import MobileFilterDrawer from "../filters/MobileFilterDrawer";
+import QuotaWarning from "../../../../components/QuotaWarning";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "../../../../components/ui/Button";
 import { useExams } from "../../hooks/useExams";
 
 const ExamsPage = () => {
   const { theme } = useTheme();
+  const { quota, isAuthenticated } = useAuth();
 
   const [filters, setFilters] = useState({
     industry: null,
@@ -110,6 +113,16 @@ const ExamsPage = () => {
 
           {/* Content */}
           <div className="flex-1">
+            {/* Phase 4: Quota Warning - Show for authenticated users with quota data */}
+            {isAuthenticated && quota && (
+              <QuotaWarning
+                used={quota.used}
+                limit={quota.limit}
+                percentage={quota.percentage}
+                cycleEnd={quota.cycle_end}
+              />
+            )}
+
             {/* Mobile Filters */}
             <div className="md:hidden mb-4">
               <MobileFilterDrawer

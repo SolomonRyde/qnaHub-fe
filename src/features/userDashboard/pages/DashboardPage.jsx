@@ -15,6 +15,10 @@ import {
   XCircle,
   RefreshCcw,
   Settings,
+  FileText,
+  ArrowUpCircle,
+  Crown,
+  Calendar,
 } from "lucide-react";
 
 import { Button } from "../../../components/ui/Button";
@@ -31,6 +35,9 @@ import { PaginationControls } from "../../../components/ui/PaginationControls";
 import { useAuth } from "../../../context/AuthContext";
 import { DashboardNavbar } from "../components/DashboardNavbar";
 import { getMyExamAttempts } from "../../../services/apiExams";
+import UpgradePreviewModal from "../../payment/components/UpgradePreviewModal";
+import { useUpgradeCheckout } from "../../payment/hooks/useUpgradeCheckout";
+import { getPlans } from "../../../services/apiPayment";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -237,7 +244,8 @@ function AttemptRowSkeleton() {
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export function DashboardPage() {
-  const { user, logout } = useAuth();
+  const { user, subscription, quota, logout } = useAuth();
+
   const navigate = useNavigate();
 
   // ✅ 2. Add Pagination State
@@ -248,6 +256,11 @@ export function DashboardPage() {
   const [attempts, setAttempts] = useState([]);
   const [attemptsLoading, setAttemptsLoading] = useState(true);
   const [attemptsError, setAttemptsError] = useState(null);
+
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [targetPlan, setTargetPlan] = useState(null);
+  const [availablePlans, setAvailablePlans] = useState([]);
+  const { initiateUpgrade, loading: upgrading } = useUpgradeCheckout();
 
   // Store total count separately for accurate stats across pages
   const [totalAttemptsCount, setTotalAttemptsCount] = useState(0);
@@ -291,6 +304,38 @@ export function DashboardPage() {
   useEffect(() => {
     fetchAttempts(1);
   }, [fetchAttempts]);
+
+  // Load plans for upgrade functionality
+  const loadPlans = useCallback(async () => {
+    try {
+      const data = await getPlans();
+      setAvailablePlans(data);
+    } catch (err) {
+      console.error("Failed to load plans:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPlans();
+  }, [loadPlans]);
+
+  // Upgrade handlers
+  const handleUpgradeClick = (plan) => {
+    // For Free tier (tier 0), navigate to checkout instead of upgrade
+    if (subscription?.tier_level === 0) {
+      const suggestedPlanId = plan?.id || 2; // Use provided plan or default to plan ID 2
+      navigate(`/checkout?plan=${suggestedPlanId}`);
+    } else {
+      // Paid tier - show upgrade modal
+      setTargetPlan(plan);
+      setShowUpgradeModal(true);
+    }
+  };
+
+  const handleConfirmUpgrade = async () => {
+    setShowUpgradeModal(false);
+    await initiateUpgrade(targetPlan.id);
+  };
 
   // ✅ 4. Update Stats Calculation
   // We use totalAttemptsCount from server for "Total Attempts"
@@ -345,6 +390,7 @@ export function DashboardPage() {
   // const handleViewCertificates = () => navigate("/certificates");
   const handleOpenSettings = () => navigate("/settings");
   const handleAdminDashboard = () => navigate("/dashboard-admin");
+  const handleViewInvoices = () => navigate("/invoices");
 
   const handleViewAttempt = (attempt) => {
     if (!attempt.slug) {
@@ -370,10 +416,10 @@ export function DashboardPage() {
       iconClass: "bg-amber-500/15 text-amber-600",
     },
     {
-      label: "Certificates (soon)",
-      icon: Award,
-      // onClick: handleViewCertificates,
-      iconClass: "bg-violet-500/15 text-violet-600",
+      label: "Invoices",
+      icon: FileText,
+      onClick: handleViewInvoices,
+      iconClass: "bg-emerald-500/15 text-emerald-600",
     },
     {
       label: "Settings",
@@ -472,6 +518,92 @@ export function DashboardPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Subscription Status Card */}
+        <Card className="mb-6 border-white/10 bg-gradient-to-br from-violet-500/10 via-background to-primary/10">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Crown className="w-5 h-5 text-primary" />
+              Subscription Status
+            </CardTitle>
+            <CardDescription>Your current plan and quota</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid md:grid-cols-2 gap-6">
+              <div className="space-y-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    Current Plan
+                  </p>
+                  <p className="text-2xl font-bold text-foreground">
+                    {subscription?.plan_name || "Free Tier"}
+                  </p>
+                </div>
+                {subscription?.current_end && (
+                  <div>
+                    <p className="text-sm text-muted-foreground mb-1 flex items-center gap-1">
+                      <Calendar className="w-3 h-3" />
+                      {subscription?.auto_renew ? "Next Billing Date" : "Plan Expires On"}
+                    </p>
+                    <p className="text-sm font-medium">
+                      {new Date(subscription?.current_end).toLocaleDateString()}
+                    </p>
+                  </div>
+                )}
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <p className="text-sm text-muted-foreground mb-1">
+                    Monthly Quota
+                  </p>
+                  <div className="flex items-baseline gap-2">
+                    <p className="text-3xl font-bold tabular-nums text-primary">
+                      {quota?.remaining ?? 0}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      / {quota?.limit ?? 0} remaining
+                    </p>
+                  </div>
+                  <div className="mt-2 h-2 bg-muted rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-primary rounded-full transition-all"
+                      style={{
+                        width: quota?.limit
+                          ? ((quota.limit - (quota.remaining ?? 0)) /
+                              quota.limit) *
+                              100 +
+                            "%"
+                          : "0%",
+                      }}
+                    />
+                  </div>
+                </div>
+                {(subscription?.tier_level ?? 0) < 2 ? (
+                  <Button
+                    onClick={() => {
+                      const nextTier = availablePlans.find(
+                        (p) => p.tier_level > (subscription?.tier_level ?? 0),
+                      );
+                      if (nextTier) handleUpgradeClick(nextTier);
+                    }}
+                    className="w-full gap-2"
+                    disabled={upgrading || !availablePlans.length}
+                  >
+                    <ArrowUpCircle className="w-4 h-4" />
+                    {upgrading ? "Processing..." : "Upgrade Plan"}
+                  </Button>
+                ) : (
+                  <div className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 border border-amber-500/20 rounded-lg">
+                    <Crown className="w-5 h-5 text-amber-500" />
+                    <p className="text-sm font-medium text-amber-700 dark:text-amber-400">
+                      You're on the maximum plan
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -655,6 +787,15 @@ export function DashboardPage() {
           © {new Date().getFullYear()} • Keep learning 🚀
         </p>
       </main>
+
+      {/* Upgrade Modal */}
+      {showUpgradeModal && targetPlan && (
+        <UpgradePreviewModal
+          targetPlan={targetPlan}
+          onClose={() => setShowUpgradeModal(false)}
+          onConfirm={handleConfirmUpgrade}
+        />
+      )}
     </div>
   );
 }

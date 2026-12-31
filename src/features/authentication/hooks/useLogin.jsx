@@ -11,9 +11,9 @@ export const useLogin = () => {
   const { mutate: loginUser, isPending: isLoading } = useMutation({
     mutationFn: loginApi,
 
-    onSuccess: (data) => {
+    onSuccess: async (data) => {
       if (data.success) {
-        login({
+        await login({
           user: data.user,
         });
 

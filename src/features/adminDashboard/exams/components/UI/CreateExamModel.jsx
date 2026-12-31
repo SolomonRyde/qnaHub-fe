@@ -135,6 +135,25 @@ export function CreateExamModal({ open, onOpenChange, onSuccess, mutation }) {
 
       formData.set("topics_covered", formattedTopics);
 
+      // ✅ Validate min_tier_level against allowed tier values (0, 1, 2)
+      const rawTier = formData.get("min_tier_level");
+      const parsedTier = Number(rawTier);
+      if (
+        rawTier === null ||
+        rawTier === "" ||
+        !Number.isInteger(parsedTier) ||
+        ![0, 1, 2].includes(parsedTier)
+      ) {
+        setFormErrors({
+          min_tier_level:
+            "Minimum tier level must be 0 (Free), 1 (Smart Prep), or 2 (Ultimate)",
+        });
+        toast.error("Please select a valid minimum tier level");
+        setIsSubmitting(false);
+        return;
+      }
+      formData.set("min_tier_level", String(parsedTier));
+
       // ✅ Generate exam_code if blank - use safer format
       if (!formData.get("exam_code")?.trim()) {
         const title = formData.get("exam_title") || "exam";
@@ -546,7 +565,42 @@ export function CreateExamModal({ open, onOpenChange, onSuccess, mutation }) {
               </div>
             </div>
 
-            {/* Row 7: Featured Toggle & Cover Image */}
+            {/* Row 7: Minimum Tier Level */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <label
+                  htmlFor="min_tier_level"
+                  className="text-sm font-medium text-foreground"
+                >
+                  Minimum Tier Level *
+                </label>
+                <select
+                  id="min_tier_level"
+                  name="min_tier_level"
+                  required
+                  defaultValue="0"
+                  className={cn(
+                    "w-full px-3 py-2 bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary",
+                    formErrors.min_tier_level && "border-destructive",
+                  )}
+                >
+                  <option value="0">Free (0) - Available to all users</option>
+                  <option value="1">Smart Prep (1) - Requires Smart Prep</option>
+                  <option value="2">Ultimate (2) - Requires Ultimate</option>
+                </select>
+                {formErrors.min_tier_level && (
+                  <p className="text-xs text-destructive">
+                    {formErrors.min_tier_level}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Users with lower tier subscriptions will not be able to start
+                  this exam.
+                </p>
+              </div>
+            </div>
+
+            {/* Row 8: Featured Toggle & Cover Image */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Featured Toggle */}
               <div className="space-y-2">

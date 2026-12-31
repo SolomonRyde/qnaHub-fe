@@ -9,7 +9,7 @@ export function FormInput({
   placeHolder = "",
   icon: Icon,
   rightIcon: RightIcon = "",
-  onRightIconClick = {},
+  onRightIconClick = undefined,
   error,
   className,
   ...props

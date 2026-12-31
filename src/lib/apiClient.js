@@ -31,19 +31,24 @@ async function handleResponse(res) {
 
   if (!res.ok) {
     let message = `Request failed with status ${res.status}`;
+    let code = null;
     if (isJson) {
       const data = await res.json().catch(() => ({}));
       message = data.message || data.error || message;
+      code = data.code || null;
     }
 
-    // Status-specific error messages
-    if (res.status === 400) throw new Error(message);
-    if (res.status === 401) throw new Error(message || "Session expired. Please log in again.");
-    if (res.status === 403) throw new Error(message || "You do not have permission to perform this action.");
-    if (res.status === 429) throw new Error(message || "Too many requests. Please try again later.");
-    if (res.status === 500) throw new Error(message || "Server error. Please try again.");
+    // Status-specific fallback messages while preserving backend error code & status (F-42)
+    let finalMessage = message;
+    if (res.status === 401) finalMessage = message || "Session expired. Please log in again.";
+    else if (res.status === 403) finalMessage = message || "You do not have permission to perform this action.";
+    else if (res.status === 429) finalMessage = message || "Too many requests. Please try again later.";
+    else if (res.status === 500) finalMessage = message || "Server error. Please try again.";
 
-    throw new Error(message);
+    const err = new Error(finalMessage);
+    err.status = res.status;
+    if (code) err.code = code;
+    throw err;
   }
 
   return isJson ? res.json() : { success: true };

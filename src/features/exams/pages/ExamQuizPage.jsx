@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
 import { getExamQuestions, submitExam } from "../../../services/apiExams"; // ✅ Imported API
 import { useExamProctoring } from "../hooks/useExamProctoring";
+import { useAuth } from "../../../context/AuthContext";
 
 const OPTION_LABELS = ["A", "B", "C", "D"];
 const OPTION_KEYS = ["option_a", "option_b", "option_c", "option_d"];
@@ -171,6 +172,7 @@ const ExamQuizPage = () => {
   const { slug } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+  const { refreshQuota } = useAuth();
   const { attemptId, examId, durationMinutes, examTitle } =
     location.state || {};
 
@@ -235,6 +237,10 @@ const ExamQuizPage = () => {
 
       try {
         const data = await submitExam(attemptId, answers);
+
+        // Refresh quota after successful submission
+        await refreshQuota();
+
         navigate(`/exam/${slug}/result`, {
           state: { ...data, attemptId, examTitle },
           replace: true,
@@ -245,7 +251,7 @@ const ExamQuizPage = () => {
         setIsSubmitting(false);
       }
     },
-    [answers, attemptId, isSubmitting, navigate, slug, examTitle],
+    [answers, attemptId, isSubmitting, navigate, slug, examTitle, refreshQuota],
   );
 
   // ── Exam integrity / anti-cheat monitoring ───────────────────────────────

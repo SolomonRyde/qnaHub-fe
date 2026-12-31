@@ -1,7 +1,8 @@
 import { AuthCard } from "../components/AuthCard";
 import { FormInput } from "../components/FormInput";
 import { Button } from "../../../components/ui/Button";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Label } from "../../../components/ui/Label";
+import { Eye, EyeOff, Loader2, Lock, Mail, User } from "lucide-react";
 import { useRef, useState, useCallback, useEffect } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
 import toast from "react-hot-toast";
@@ -168,12 +169,12 @@ export function SignupPage() {
     });
 
     if (Object.values(newErrors).some((e) => e)) {
-      toast.error("Fix form errors");
+      toast.error("Please fix form errors");
       return;
     }
 
     if (!reCaptcha.current?.getValue()) {
-      toast.error("Complete CAPTCHA");
+      toast.error("Please complete the CAPTCHA");
       return;
     }
 
@@ -211,7 +212,10 @@ export function SignupPage() {
         footer={
           <p className="text-sm text-muted-foreground">
             Already have an account?{" "}
-            <Link to="/login" className="text-primary hover:underline">
+            <Link
+              to="/login"
+              className="text-primary hover:underline font-medium"
+            >
               Log in
             </Link>
           </p>
@@ -219,7 +223,9 @@ export function SignupPage() {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <FormInput
-            label="Full name"
+            id="signup-name"
+            label="Full Name"
+            icon={User}
             placeHolder="Enter your name"
             value={name}
             onChange={(e) => handleChange("name", e.target.value)}
@@ -228,9 +234,11 @@ export function SignupPage() {
           />
 
           <FormInput
+            id="signup-email"
             label="Email"
+            type="email"
             icon={Mail}
-            placeHolder="Enter you email"
+            placeHolder="Enter your email"
             value={email}
             onChange={(e) => handleChange("email", e.target.value)}
             onBlur={(e) => handleBlur("email", e.target.value)}
@@ -238,24 +246,32 @@ export function SignupPage() {
           />
 
           {/* 🔥 Phone Input with Flags */}
-          <div>
-            <label className="text-sm font-medium">Phone number</label>
+          <div className="space-y-2">
+            <Label htmlFor="signup-phone" className="text-sm font-medium">
+              Phone Number
+            </Label>
             <PhoneInput
               country={"in"}
               value={phone}
               onChange={(value) => handleChange("phone", value)}
               onBlur={() => handleBlur("phone", phone)}
-              inputClass="!w-full !h-[42px] !text-sm"
-              buttonClass="!border !border-input"
+              inputProps={{ id: "signup-phone" }}
+              inputClass={`!w-full !h-[42px] !text-sm ${
+                showError("phone") ? "!border-destructive" : ""
+              }`}
+              buttonClass={`!border ${
+                showError("phone") ? "!border-destructive" : "!border-input"
+              }`}
             />
             {showError("phone") && (
-              <p className="text-red-500 text-xs mt-1">{errors.phone}</p>
+              <p className="text-xs text-destructive">{errors.phone}</p>
             )}
           </div>
 
           <FormInput
+            id="signup-password"
             label="Password"
-            placeHolder="Enter the password "
+            placeHolder="Enter your password"
             type={showPassword ? "text" : "password"}
             icon={Lock}
             rightIcon={showPassword ? EyeOff : Eye}
@@ -267,8 +283,9 @@ export function SignupPage() {
           />
 
           <FormInput
+            id="signup-confirm-password"
             label="Confirm Password"
-            placeHolder="Enter confirm password"
+            placeHolder="Confirm your password"
             type={showConfirmPassword ? "text" : "password"}
             icon={Lock}
             rightIcon={showConfirmPassword ? EyeOff : Eye}
@@ -285,7 +302,14 @@ export function SignupPage() {
           />
 
           <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? "Signing up..." : "Create Account"}
+            {isLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Creating account...
+              </>
+            ) : (
+              "Create Account"
+            )}
           </Button>
         </form>
       </AuthCard>

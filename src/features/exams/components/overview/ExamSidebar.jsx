@@ -2,6 +2,7 @@ import { memo } from "react";
 import { DIFFICULTY_CONFIG } from "../../constants/Difficluty.constants";
 import { cn } from "../../../../lib/utils";
 import { DifficultyPill } from "./DifficlutyPill";
+import TierBadge, { getTierInfo } from "../badges/TierBadge";
 import {
   Award,
   CheckCircle2,
@@ -13,11 +14,14 @@ import {
 } from "lucide-react";
 import { TRUST_ITEMS } from "../../constants/TrustItems.constants";
 
-export const ExamSidebar = memo(({ exam, isStarting, onStart }) => {
-  const diff =
-    DIFFICULTY_CONFIG[exam.difficulty] || DIFFICULTY_CONFIG.intermediate;
-  // const passingScore = Math.round(exam.total_marks * 0.6);
-  const passingScore = 90;
+export const ExamSidebar = memo(
+  ({ exam, isStarting, needsUpgrade = false, onStart }) => {
+    const diff =
+      DIFFICULTY_CONFIG[exam.difficulty] || DIFFICULTY_CONFIG.intermediate;
+    // const passingScore = Math.round(exam.total_marks * 0.6);
+    const passingScore = 90;
+    const requiredTierLevel = exam.min_tier_level ?? 0;
+    const requiredTierName = getTierInfo(requiredTierLevel).name;
 
   return (
     <div className="sticky top-24 space-y-3 pb-24 lg:pb-0">
@@ -86,6 +90,10 @@ export const ExamSidebar = memo(({ exam, isStarting, onStart }) => {
 
           {/* Meta list */}
           <div className="divide-y divide-border text-xs">
+            <div className="flex items-center justify-between py-2.5">
+              <span className="text-muted-foreground">Required Plan</span>
+              <TierBadge tierLevel={requiredTierLevel} />
+            </div>
             {[
               {
                 label: "Passing Score",
@@ -107,7 +115,9 @@ export const ExamSidebar = memo(({ exam, isStarting, onStart }) => {
           <button
             onClick={onStart}
             disabled={isStarting}
-            aria-label="Start exam"
+            aria-label={
+              needsUpgrade ? `Upgrade to ${requiredTierName}` : "Start exam"
+            }
             className={cn(
               "group relative w-full py-3.5 rounded-xl font-bold text-sm overflow-hidden",
               "bg-primary text-primary-foreground",
@@ -127,12 +137,14 @@ export const ExamSidebar = memo(({ exam, isStarting, onStart }) => {
               {isStarting ? (
                 <>
                   <span className="h-4 w-4 rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground animate-spin" />
-                  Preparing Exam…
+                  Checking…
                 </>
+              ) : needsUpgrade ? (
+                <>Upgrade to {requiredTierName}</>
               ) : (
                 <>
                   <Play className="h-4 w-4 fill-current" />
-                  Start Exam Now
+                  Start Exam
                 </>
               )}
             </span>
